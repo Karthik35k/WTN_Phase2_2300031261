@@ -100,14 +100,6 @@ cd backend
 MONGO_URI=mongodb://127.0.0.1:27017/realestate_db npm run seed
 ```
 
-## Demo Login Accounts
-
-| Role | Email | Password |
-| --- | --- | --- |
-| **Admin** | `admin@estatehub.com` | `Admin@123` |
-| **Agent (Vijayawada)** | `ramesh.agent@estatehub.com` | `Agent@123` |
-| **Agent (Hyderabad)** | `priya.agent@estatehub.com` | `Agent@123` |
-| **Customer** | `karthik.customer@estatehub.com` | `Customer@123` |
 
 ## Frontend Pages (19 Pages)
 
