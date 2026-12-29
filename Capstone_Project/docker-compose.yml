@@ -1,0 +1,179 @@
+version: '3.9'
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: estatehub-mongo
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    build: ./backend/auth-service
+    container_name: estatehub-auth-service
+    restart: unless-stopped
+    ports:
+      - '5001:5001'
+    environment:
+      - PORT=5001
+      - MONGO_URI=mongodb://mongo:27017/realestate_db
+      - JWT_SECRET=${JWT_SECRET:-realestate_super_secret_jwt_key_change_in_production_2026}
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-realestate_internal_service_key_2026}
+      - NOTIFICATION_SERVICE_URL=http://notification-service:5007
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  user-service:
+    build: ./backend/user-service
+    container_name: estatehub-user-service
+    restart: unless-stopped
+    ports:
+      - '5002:5002'
+    environment:
+      - PORT=5002
+      - MONGO_URI=mongodb://mongo:27017/realestate_db
+      - JWT_SECRET=${JWT_SECRET:-realestate_super_secret_jwt_key_change_in_production_2026}
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-realestate_internal_service_key_2026}
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  property-service:
+    build: ./backend/property-service
+    container_name: estatehub-property-service
+    restart: unless-stopped
+    ports:
+      - '5003:5003'
+    environment:
+      - PORT=5003
+      - MONGO_URI=mongodb://mongo:27017/realestate_db
+      - JWT_SECRET=${JWT_SECRET:-realestate_super_secret_jwt_key_change_in_production_2026}
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-realestate_internal_service_key_2026}
+      - USER_SERVICE_URL=http://user-service:5002
+      - GATEWAY_PUBLIC_URL=http://localhost:5000
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:-}
+    volumes:
+      - property_uploads:/app/uploads
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  search-service:
+    build: ./backend/search-service
+    container_name: estatehub-search-service
+    restart: unless-stopped
+    ports:
+      - '5004:5004'
+    environment:
+      - PORT=5004
+      - MONGO_URI=mongodb://mongo:27017/realestate_db
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  enquiry-service:
+    build: ./backend/enquiry-service
+    container_name: estatehub-enquiry-service
+    restart: unless-stopped
+    ports:
+      - '5005:5005'
+    environment:
+      - PORT=5005
+      - MONGO_URI=mongodb://mongo:27017/realestate_db
+      - JWT_SECRET=${JWT_SECRET:-realestate_super_secret_jwt_key_change_in_production_2026}
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-realestate_internal_service_key_2026}
+      - PROPERTY_SERVICE_URL=http://property-service:5003
+      - NOTIFICATION_SERVICE_URL=http://notification-service:5007
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  visit-service:
+    build: ./backend/visit-service
+    container_name: estatehub-visit-service
+    restart: unless-stopped
+    ports:
+      - '5006:5006'
+    environment:
+      - PORT=5006
+      - MONGO_URI=mongodb://mongo:27017/realestate_db
+      - JWT_SECRET=${JWT_SECRET:-realestate_super_secret_jwt_key_change_in_production_2026}
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-realestate_internal_service_key_2026}
+      - PROPERTY_SERVICE_URL=http://property-service:5003
+      - USER_SERVICE_URL=http://user-service:5002
+      - NOTIFICATION_SERVICE_URL=http://notification-service:5007
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  notification-service:
+    build: ./backend/notification-service
+    container_name: estatehub-notification-service
+    restart: unless-stopped
+    ports:
+      - '5007:5007'
+    environment:
+      - PORT=5007
+      - MONGO_URI=mongodb://mongo:27017/realestate_db
+      - JWT_SECRET=${JWT_SECRET:-realestate_super_secret_jwt_key_change_in_production_2026}
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-realestate_internal_service_key_2026}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - EMAIL_FROM=${EMAIL_FROM:-EstateHub Real Estate <noreply@estatehub.com>}
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  api-gateway:
+    build: ./backend/api-gateway
+    container_name: estatehub-api-gateway
+    restart: unless-stopped
+    ports:
+      - '5000:5000'
+    environment:
+      - PORT=5000
+      - JWT_SECRET=${JWT_SECRET:-realestate_super_secret_jwt_key_change_in_production_2026}
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-realestate_internal_service_key_2026}
+      - AUTH_SERVICE_URL=http://auth-service:5001
+      - USER_SERVICE_URL=http://user-service:5002
+      - PROPERTY_SERVICE_URL=http://property-service:5003
+      - SEARCH_SERVICE_URL=http://search-service:5004
+      - ENQUIRY_SERVICE_URL=http://enquiry-service:5005
+      - VISIT_SERVICE_URL=http://visit-service:5006
+      - NOTIFICATION_SERVICE_URL=http://notification-service:5007
+    depends_on:
+      - auth-service
+      - user-service
+      - property-service
+      - search-service
+      - enquiry-service
+      - visit-service
+      - notification-service
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    container_name: estatehub-frontend
+    restart: unless-stopped
+    ports:
+      - '8080:80'
+    depends_on:
+      - api-gateway
+
+volumes:
+  mongo_data:
+  property_uploads:
